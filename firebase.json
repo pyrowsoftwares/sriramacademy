@@ -1,6 +1,6 @@
 {
   "hosting": {
-    "site": "sriram-academy",
+    "site": "sriramacademy",
     "public": "dist",
     "ignore": [
       "firebase.json",

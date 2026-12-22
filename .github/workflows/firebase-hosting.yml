@@ -51,8 +51,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SRIRAM_ACADEMY }}
           channelId: live
           projectId: sriram-academy
-          target: sriram-academy
 
       - name: Deploy to Firebase Hosting (CLI Token)
         if: steps.check_auth.outputs.method == 'token'
-        run: npx firebase-tools deploy --only hosting:sriram-academy --project sriram-academy --token "${{ secrets.FIREBASE_TOKEN }}"
+        run: npx firebase-tools deploy --only hosting:sriramacademy --project sriram-academy --token "${{ secrets.FIREBASE_TOKEN }}"

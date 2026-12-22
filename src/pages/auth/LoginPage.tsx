@@ -93,7 +93,7 @@ export function LoginPage() {
                     id="email"
                     type="email"
                     required
-                    placeholder="admin@sriramacademy.edu.in"
+                    placeholder="admin@pyrow.in"
                     className="pl-9"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}

@@ -330,6 +330,11 @@ export function AppSidebar({
             </button>
           )}
         </div>
+        {!collapsed && (
+          <p className="mt-2.5 text-center text-[10px] tracking-wide text-muted-foreground/80">
+            A <span className="font-semibold text-foreground/75">Pyrow</span> Product
+          </p>
+        )}
       </div>
     </aside>
   );

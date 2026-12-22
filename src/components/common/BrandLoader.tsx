@@ -81,6 +81,11 @@ export function BrandLoader({
           </span>
         </p>
       </div>
+
+      {/* Subtle product attribution */}
+      <p className="absolute bottom-6 text-[11px] tracking-wide text-muted-foreground/75">
+        A <span className="font-semibold text-foreground/80">Pyrow</span> Product
+      </p>
     </div>
   );
 }

@@ -147,6 +147,10 @@ export function LoginPage() {
             </div>
           </CardContent>
         </Card>
+
+        <p className="text-center text-xs text-muted-foreground">
+          A <span className="font-semibold text-foreground/80">Pyrow</span> Product
+        </p>
       </div>
     </div>
   );

@@ -1,0 +1,58 @@
+name: Deploy to Firebase Hosting
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build_and_deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build application
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+        run: npm run build
+
+      - name: Check Firebase credentials
+        id: check_auth
+        env:
+          HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SRIRAM_ACADEMY != '' }}
+          HAS_TOKEN: ${{ secrets.FIREBASE_TOKEN != '' }}
+        run: |
+          if [ "$HAS_SA" = "true" ]; then
+            echo "method=service_account" >> "$GITHUB_OUTPUT"
+          elif [ "$HAS_TOKEN" = "true" ]; then
+            echo "method=token" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Missing GitHub Secret: Add FIREBASE_SERVICE_ACCOUNT_SRIRAM_ACADEMY (Service Account JSON) or FIREBASE_TOKEN in GitHub Repo Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Deploy to Firebase Hosting (Service Account)
+        if: steps.check_auth.outputs.method == 'service_account'
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_SRIRAM_ACADEMY }}
+          channelId: live
+          projectId: sriram-academy
+          target: sriram-academy
+
+      - name: Deploy to Firebase Hosting (CLI Token)
+        if: steps.check_auth.outputs.method == 'token'
+        run: npx firebase-tools deploy --only hosting:sriram-academy --project sriram-academy --token "${{ secrets.FIREBASE_TOKEN }}"

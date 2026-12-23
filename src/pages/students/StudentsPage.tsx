@@ -90,6 +90,8 @@ export function StudentsPage() {
   const [archiveTarget, setArchiveTarget] = useState<Student | null>(null);
   const [vanRouteId, setVanRouteId] = useState("");
   const [vanFreq, setVanFreq] = useState<"monthly" | "quarterly" | "annual">("monthly");
+  const [selectedFeeStructureId, setSelectedFeeStructureId] = useState<string>("auto");
+  const [selectedDiscountId, setSelectedDiscountId] = useState<string>("none");
 
   const canManage = hasRole(["school_admin", "principal", "receptionist"]);
 
@@ -129,6 +131,45 @@ export function StudentsPage() {
     },
   });
 
+  const { data: feeStructures } = useQuery({
+    queryKey: ["fee-structures-student-form"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("fee_structures")
+        .select("id, name, class_id, academic_year_id, frequency, total_amount, is_active, fee_structure_items(amount, fee_categories(name))")
+        .eq("is_active", true)
+        .order("total_amount", { ascending: false });
+      return (data ?? []) as unknown as Array<{
+        id: string;
+        name: string;
+        class_id: string;
+        academic_year_id: string;
+        frequency: "monthly" | "quarterly" | "annual" | "one_time";
+        total_amount: number;
+        is_active: boolean;
+        fee_structure_items?: Array<{ amount: number; fee_categories?: { name: string } | null }>;
+      }>;
+    },
+  });
+
+  const { data: feeDiscounts } = useQuery({
+    queryKey: ["fee-discounts-student-form"],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("fee_discounts")
+        .select("id, name, discount_type, value, is_active")
+        .eq("is_active", true)
+        .order("value", { ascending: true });
+      return (data ?? []) as Array<{
+        id: string;
+        name: string;
+        discount_type: "fixed" | "percentage";
+        value: number;
+        is_active: boolean;
+      }>;
+    },
+  });
+
   const { data: studentsRes, isLoading } = useQuery({
     queryKey: ["students", search, classFilter, statusFilter, page],
     queryFn: async () => {
@@ -162,6 +203,8 @@ export function StudentsPage() {
     setStep(0);
     setVanRouteId("");
     setVanFreq("monthly");
+    setSelectedFeeStructureId("auto");
+    setSelectedDiscountId("none");
     const currentYear = academicYears?.find((y) => y.is_current) ?? academicYears?.[0];
     form.reset({
       admission_number: "",
@@ -191,6 +234,8 @@ export function StudentsPage() {
     setStep(0);
     setVanRouteId("");
     setVanFreq("monthly");
+    setSelectedFeeStructureId("none");
+    setSelectedDiscountId("none");
     if (s.transport_required) {
       const { data: ta } = await supabase
         .from("transport_assignments")
@@ -338,7 +383,7 @@ export function StudentsPage() {
             { onConflict: "school_id,student_id,academic_year_id" }
           );
 
-          // Auto-assign Class Fee Structure to Student Fees (if not already assigned)
+          // Assign chosen Fee Structure (with optional Discount & 4 Term slots) to Student Fees
           const { data: existingFee } = await supabase
             .from("student_fee_assignments")
             .select("id")
@@ -347,31 +392,79 @@ export function StudentsPage() {
             .limit(1)
             .maybeSingle();
 
-          if (!existingFee) {
-            const { data: classStruct } = await supabase
-              .from("fee_structures")
-              .select("id, name, frequency, total_amount")
-              .eq("school_id", profile.school_id)
-              .eq("class_id", payload.class_id)
-              .eq("academic_year_id", payload.academic_year_id)
-              .limit(1)
-              .maybeSingle();
+          if (!existingFee && selectedFeeStructureId !== "none") {
+            const matching = (feeStructures ?? []).filter(
+              (fs) => fs.class_id === payload.class_id && fs.academic_year_id === payload.academic_year_id
+            );
+            const chosenStruct =
+              selectedFeeStructureId === "auto"
+                ? matching[0]
+                : (feeStructures ?? []).find((fs) => fs.id === selectedFeeStructureId) ?? matching[0];
 
-            if (classStruct) {
-              await supabase.from("student_fee_assignments").insert({
-                school_id: profile.school_id,
-                student_id: inserted.id,
-                academic_year_id: payload.academic_year_id,
-                fee_structure_id: classStruct.id,
-                title: classStruct.name,
-                frequency: classStruct.frequency || "annual",
-                base_amount: classStruct.total_amount,
-                discount_amount: 0,
-                late_fee_amount: 0,
-                due_date: todayIST(),
-                status: "pending",
-                created_by: user?.id,
-              });
+            if (chosenStruct) {
+              const baseAmt = Number(chosenStruct.total_amount || 0);
+              const chosenDisc =
+                selectedDiscountId !== "none"
+                  ? (feeDiscounts ?? []).find((d) => d.id === selectedDiscountId)
+                  : undefined;
+              const discAmt = chosenDisc
+                ? chosenDisc.discount_type === "percentage"
+                  ? Math.round((baseAmt * Number(chosenDisc.value || 0)) / 100)
+                  : Math.min(baseAmt, Number(chosenDisc.value || 0))
+                : 0;
+              const isFullWaiver = chosenDisc?.discount_type === "percentage" && Number(chosenDisc.value) >= 100;
+              const netAmt = Math.max(0, baseAmt - discAmt);
+              const feeTag = isFullWaiver
+                ? "scholarship"
+                : chosenDisc?.name.toLowerCase().includes("scholar")
+                ? "scholarship"
+                : discAmt > 0
+                ? "concession"
+                : null;
+
+              const { data: createdAssign } = await supabase
+                .from("student_fee_assignments")
+                .insert({
+                  school_id: profile.school_id,
+                  student_id: inserted.id,
+                  academic_year_id: payload.academic_year_id,
+                  fee_structure_id: chosenStruct.id,
+                  title: chosenStruct.name,
+                  frequency: chosenStruct.frequency || "annual",
+                  base_amount: baseAmt,
+                  discount_amount: discAmt,
+                  late_fee_amount: 0,
+                  paid_amount: 0,
+                  due_date: "2027-03-31",
+                  status: netAmt === 0 ? "paid" : "pending",
+                  fee_tag: feeTag,
+                  ledger_notes: chosenDisc ? chosenDisc.name : null,
+                  created_by: user?.id,
+                })
+                .select("id")
+                .single();
+
+              if (createdAssign) {
+                const slots = [
+                  { num: 1, title: "INITIAL", due: "2026-06-15" },
+                  { num: 2, title: "TERM-I", due: "2026-08-31" },
+                  { num: 3, title: "TERM-II", due: "2026-11-30" },
+                  { num: 4, title: "TERM-III", due: "2027-02-28" },
+                ];
+                await supabase.from("fee_installments").insert(
+                  slots.map((slot) => ({
+                    school_id: profile.school_id!,
+                    student_fee_assignment_id: createdAssign.id,
+                    installment_number: slot.num,
+                    title: slot.title,
+                    due_date: slot.due,
+                    amount: 0,
+                    paid_amount: 0,
+                    paid_date: null,
+                    status: "pending",
+                  }))
+                );
+              }
             }
           }
         }
@@ -818,7 +911,15 @@ export function StudentsPage() {
                 </div>
                 <div className="space-y-1">
                   <Label>Class</Label>
-                  <Select value={vals.class_id || ""} onValueChange={(v) => { form.setValue("class_id", v); form.setValue("section_id", ""); }}>
+                  <Select
+                    value={vals.class_id || ""}
+                    onValueChange={(v) => {
+                      form.setValue("class_id", v);
+                      form.setValue("section_id", "");
+                      const firstMatch = (feeStructures ?? []).find((fs) => fs.class_id === v);
+                      setSelectedFeeStructureId(firstMatch ? firstMatch.id : "auto");
+                    }}
+                  >
                     <SelectTrigger><SelectValue placeholder="Select class" /></SelectTrigger>
                     <SelectContent>{(classes ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
                   </Select>
@@ -863,6 +964,93 @@ export function StudentsPage() {
                     </SelectContent>
                   </Select>
                 </div>
+
+                {!editing && (
+                  <div className="sm:col-span-2 rounded-xl border border-primary/20 bg-primary/[0.03] p-3.5 space-y-3 mt-1">
+                    <div className="text-xs font-semibold text-foreground uppercase tracking-wide">
+                      School Fee Structure to Follow
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">Fee Structure</Label>
+                        <Select
+                          value={selectedFeeStructureId}
+                          onValueChange={setSelectedFeeStructureId}
+                          disabled={!selectedClassId}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder={selectedClassId ? "Select fee structure" : "Select class first"} />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No Fee Assignment (Skip)</SelectItem>
+                            {(feeStructures ?? [])
+                              .filter((fs) => !selectedClassId || fs.class_id === selectedClassId)
+                              .map((fs) => (
+                                <SelectItem key={fs.id} value={fs.id}>
+                                  {fs.name} ({formatINR(fs.total_amount)})
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">Discount / Concession (Optional)</Label>
+                        <Select
+                          value={selectedDiscountId}
+                          onValueChange={setSelectedDiscountId}
+                          disabled={selectedFeeStructureId === "none"}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="No discount" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">No Discount (Standard Fee)</SelectItem>
+                            {(feeDiscounts ?? []).map((d) => (
+                              <SelectItem key={d.id} value={d.id}>
+                                {d.name} ({d.discount_type === "percentage" ? `${d.value}%` : formatINR(d.value)})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    {(() => {
+                      if (selectedFeeStructureId === "none" || !selectedClassId) return null;
+                      const matching = (feeStructures ?? []).filter((fs) => fs.class_id === selectedClassId);
+                      const chosen =
+                        selectedFeeStructureId === "auto"
+                          ? matching[0]
+                          : (feeStructures ?? []).find((fs) => fs.id === selectedFeeStructureId) ?? matching[0];
+                      if (!chosen) return null;
+                      const base = Number(chosen.total_amount || 0);
+                      const disc =
+                        selectedDiscountId !== "none"
+                          ? (feeDiscounts ?? []).find((d) => d.id === selectedDiscountId)
+                          : undefined;
+                      const discAmt = disc
+                        ? disc.discount_type === "percentage"
+                          ? Math.round((base * Number(disc.value || 0)) / 100)
+                          : Math.min(base, Number(disc.value || 0))
+                        : 0;
+                      const net = Math.max(0, base - discAmt);
+                      return (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background/80 border border-border px-3 py-2 text-xs">
+                          <span className="text-muted-foreground">
+                            Standard: <strong className="text-foreground">{formatINR(base)}</strong>
+                          </span>
+                          {discAmt > 0 && (
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              Discount: <strong>-{formatINR(discAmt)}</strong>
+                            </span>
+                          )}
+                          <span className="font-semibold text-primary">
+                            Net Annual Fee: {formatINR(net)}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
               </div>
             )}
 
@@ -929,6 +1117,34 @@ export function StudentsPage() {
                   <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-semibold">{[vals.first_name, vals.last_name].filter(Boolean).join(" ") || "-"}</p></div>
                   <div><p className="text-xs text-muted-foreground">Parent Contact</p><p>{vals.guardian_contact || "-"}</p></div>
                   <div><p className="text-xs text-muted-foreground">Transport</p><p>{vals.transport_required ? "Required" : "Not Required"}</p></div>
+                  {!editing && (
+                    <div className="col-span-2 border-t border-border pt-2">
+                      <p className="text-xs text-muted-foreground">School Fee Plan</p>
+                      <p className="font-medium">
+                        {selectedFeeStructureId === "none"
+                          ? "Skipped (Assign later in School Fees)"
+                          : (() => {
+                              const matching = (feeStructures ?? []).filter((fs) => fs.class_id === selectedClassId);
+                              const chosen =
+                                selectedFeeStructureId === "auto"
+                                  ? matching[0]
+                                  : (feeStructures ?? []).find((fs) => fs.id === selectedFeeStructureId) ?? matching[0];
+                              if (!chosen) return "Auto-matched when class is selected";
+                              const disc =
+                                selectedDiscountId !== "none"
+                                  ? (feeDiscounts ?? []).find((d) => d.id === selectedDiscountId)
+                                  : undefined;
+                              const discAmt = disc
+                                ? disc.discount_type === "percentage"
+                                  ? Math.round((Number(chosen.total_amount) * Number(disc.value)) / 100)
+                                  : Math.min(Number(chosen.total_amount), Number(disc.value))
+                                : 0;
+                              const net = Math.max(0, Number(chosen.total_amount) - discAmt);
+                              return `${chosen.name} — Net ${formatINR(net)}${disc ? ` (${disc.name})` : ""}`;
+                            })()}
+                      </p>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}

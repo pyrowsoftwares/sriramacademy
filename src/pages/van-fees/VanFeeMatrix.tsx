@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Bus,
+  Download,
   FileSpreadsheet,
   IndianRupee,
+  Printer,
   Search,
   Users,
   CalendarDays,
@@ -15,6 +17,7 @@ import type { TransportAssignment, VanFeeRecord } from "@/types/database";
 import { formatINR } from "@/lib/utils";
 import { VAN_ACADEMIC_MONTHS, formatStudentFullName } from "@/lib/feeLedgerUtils";
 import { exportVanFeesWorkbook } from "@/services/feeExcelExport";
+import { downloadVanFeeStatementPDF, printVanFeeStatementPDF } from "@/services/pdf";
 import { LoadingSkeleton, StatCard, EmptyState } from "@/components/common/PagePrimitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,7 +48,7 @@ interface EditVanCellState {
 }
 
 export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
-  const { profile } = useAuth();
+  const { profile, school } = useAuth();
   const qc = useQueryClient();
 
   const [startYear, setStartYear] = useState(2026);
@@ -305,8 +308,11 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
                         </div>
                       </th>
                     ))}
-                    <th className="px-3 py-2.5 text-right whitespace-nowrap bg-primary/5 text-foreground">
+                    <th className="px-3 py-2.5 text-right border-r border-border whitespace-nowrap bg-primary/5 text-foreground">
                       Total Paid
+                    </th>
+                    <th className="px-2 py-2.5 text-center whitespace-nowrap">
+                      Print
                     </th>
                   </tr>
                 </thead>
@@ -380,8 +386,30 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
                           );
                         })}
 
-                        <td className="px-3 py-2 text-right font-bold text-foreground whitespace-nowrap bg-muted/20">
+                        <td className="px-3 py-2 text-right font-bold text-foreground border-r border-border/60 whitespace-nowrap bg-muted/20">
                           {formatINR(rowTotal)}
+                        </td>
+                        <td className="px-2 py-1.5 text-center whitespace-nowrap">
+                          <div className="inline-flex items-center gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-primary hover:text-primary"
+                              title="Print Van Fee Statement"
+                              onClick={() => printVanFeeStatementPDF(ta, vanFees ?? [], startYear, school)}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              title="Download Van Fee PDF"
+                              onClick={() => downloadVanFeeStatementPDF(ta, vanFees ?? [], startYear, school)}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -407,9 +435,10 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
                           : "—"}
                       </td>
                     ))}
-                    <td className="px-3 py-2.5 text-right whitespace-nowrap text-emerald-700 dark:text-emerald-400">
+                    <td className="px-3 py-2.5 text-right border-r border-border whitespace-nowrap text-emerald-700 dark:text-emerald-400">
                       {formatINR(summary.totalCollected)}
                     </td>
+                    <td className="px-2 py-2.5" />
                   </tr>
                 </tfoot>
               </table>

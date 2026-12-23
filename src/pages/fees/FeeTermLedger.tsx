@@ -1,11 +1,15 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
   FileSpreadsheet,
   IndianRupee,
   Plus,
+  Printer,
   Search,
   Sparkles,
   Users,
@@ -29,6 +33,7 @@ import {
   getInstallmentByNumber,
 } from "@/lib/feeLedgerUtils";
 import { exportSchoolFeesWorkbook } from "@/services/feeExcelExport";
+import { downloadLedgerInvoicePDF, printLedgerInvoicePDF } from "@/services/pdf";
 import { invalidateAllFinanceData } from "@/lib/queryInvalidation";
 import { LoadingSkeleton, StatCard, EmptyState } from "@/components/common/PagePrimitives";
 import { Button } from "@/components/ui/button";
@@ -67,12 +72,14 @@ export function FeeTermLedger({
   canManage: boolean;
   onAddStudentFee?: () => void;
 }) {
-  const { profile } = useAuth();
+  const { profile, school } = useAuth();
   const qc = useQueryClient();
 
   const [selectedClass, setSelectedClass] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState<number>(10);
 
   // Quick Term Payment Modal
   const [editState, setEditState] = useState<EditCellState | null>(null);
@@ -187,6 +194,19 @@ export function FeeTermLedger({
       return formatStudentFullName(a.students).localeCompare(formatStudentFullName(b.students));
     });
   }, [assignments, selectedClass, search, statusFilter]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedClass, search, statusFilter, pageSize]);
+
+  const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(filteredRows.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const paginatedRows = useMemo(() => {
+    if (pageSize === 0) return filteredRows;
+    const start = (safePage - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, safePage, pageSize]);
+  const startIdx = pageSize === 0 ? 0 : (safePage - 1) * pageSize;
 
   const totals = useMemo(() => {
     let totalDue = 0;
@@ -501,63 +521,48 @@ export function FeeTermLedger({
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs tabular-nums">
                 <thead>
-                  {/* Row 1: Grouped Header */}
-                  <tr className="bg-muted/70 border-b border-border text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                    <th
-                      rowSpan={2}
-                      className="sticky left-0 z-20 bg-muted/95 backdrop-blur px-2.5 py-2 text-center border-r border-border w-12"
-                    >
-                      S.No
+                  <tr className="bg-muted/70 border-b border-border text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                    <th className="px-2 py-2.5 text-center border-r border-border w-9">
+                      #
                     </th>
-                    <th
-                      rowSpan={2}
-                      className="sticky left-12 z-20 bg-muted/95 backdrop-blur px-3 py-2 text-left border-r border-border min-w-[200px]"
-                    >
-                      Student Name
+                    <th className="px-2.5 py-2.5 text-left border-r border-border min-w-[155px]">
+                      Student
                     </th>
                     {selectedClass === "ALL" && (
-                      <th rowSpan={2} className="px-2.5 py-2 text-center border-r border-border whitespace-nowrap">
+                      <th className="px-1.5 py-2.5 text-center border-r border-border whitespace-nowrap">
                         Class
                       </th>
                     )}
-                    <th rowSpan={2} className="px-3 py-2 text-right border-r border-border whitespace-nowrap">
-                      Total Amt
+                    <th className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap">
+                      Total
                     </th>
                     {TERM_SLOTS.map((slot) => (
                       <th
                         key={slot.key}
-                        colSpan={2}
-                        className="px-2 py-1.5 text-center border-r border-border bg-primary/5 text-foreground"
+                        className="px-2 py-2 text-right border-r border-border bg-primary/5 text-foreground whitespace-nowrap"
                       >
-                        {slot.key}
+                        <div>{slot.label}</div>
+                        <div className="text-[9px] font-normal text-muted-foreground normal-case">
+                          Amt / Date
+                        </div>
                       </th>
                     ))}
-                    <th rowSpan={2} className="px-3 py-2 text-right border-r border-border whitespace-nowrap">
-                      Total Paid
+                    <th className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap">
+                      Paid
                     </th>
-                    <th rowSpan={2} className="px-3 py-2 text-right border-r border-border whitespace-nowrap">
+                    <th className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap">
                       Balance
                     </th>
-                    <th rowSpan={2} className="px-3 py-2 text-left whitespace-nowrap min-w-[120px]">
-                      Status / Notes
+                    <th className="px-2 py-2.5 text-left border-r border-border whitespace-nowrap">
+                      Status
                     </th>
-                  </tr>
-                  {/* Row 2: Amount / Date Sub-headers */}
-                  <tr className="bg-muted/50 border-b border-border text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    {TERM_SLOTS.map((slot) => (
-                      <React.Fragment key={slot.key}>
-                        <th className="px-2 py-1.5 text-right border-r border-border/50 whitespace-nowrap">
-                          Amt
-                        </th>
-                        <th className="px-2 py-1.5 text-center border-r border-border whitespace-nowrap">
-                          Date
-                        </th>
-                      </React.Fragment>
-                    ))}
+                    <th className="px-1.5 py-2.5 text-center whitespace-nowrap">
+                      Invoice
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
-                  {filteredRows.map((row, idx) => {
+                  {paginatedRows.map((row, idx) => {
                     const { netAmount, totalPaid, rawBalance, isAdvance, isSettled } =
                       computeRawBalance(row);
                     const isClosed = row.fee_tag === "account_closed";
@@ -571,21 +576,21 @@ export function FeeTermLedger({
                           isClosed ? "bg-emerald-500/[0.03]" : ""
                         }`}
                       >
-                        <td className="sticky left-0 z-10 bg-card px-2.5 py-2 text-center font-medium text-muted-foreground border-r border-border/60">
-                          {idx + 1}
+                        <td className="px-2 py-1.5 text-center font-medium text-muted-foreground border-r border-border/60">
+                          {startIdx + idx + 1}
                         </td>
-                        <td className="sticky left-12 z-10 bg-card px-3 py-2 border-r border-border/60">
-                          <div className="font-semibold text-foreground whitespace-nowrap">
+                        <td className="px-2.5 py-1.5 border-r border-border/60">
+                          <div className="font-semibold text-foreground leading-tight truncate max-w-[180px]" title={formatStudentFullName(row.students)}>
                             {formatStudentFullName(row.students)}
                           </div>
-                          <div className="flex items-center gap-1.5 mt-0.5">
+                          <div className="flex flex-wrap items-center gap-1 mt-0.5">
                             <span className="text-[10px] text-muted-foreground font-mono">
                               {row.students?.admission_number}
                             </span>
                             {isScholar && (
                               <Badge
                                 variant="secondary"
-                                className="text-[9px] px-1.5 py-0 h-4 bg-violet-500/15 text-violet-700 dark:text-violet-300 border-0"
+                                className="text-[9px] px-1 py-0 h-3.5 bg-violet-500/15 text-violet-700 dark:text-violet-300 border-0"
                               >
                                 Scholar
                               </Badge>
@@ -593,21 +598,21 @@ export function FeeTermLedger({
                             {oldBal > 0 && (
                               <Badge
                                 variant="secondary"
-                                className="text-[9px] px-1.5 py-0 h-4 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-0"
+                                className="text-[9px] px-1 py-0 h-3.5 bg-amber-500/15 text-amber-700 dark:text-amber-300 border-0"
                               >
-                                Old Bal {formatINR(oldBal)}
+                                Old {formatINR(oldBal)}
                               </Badge>
                             )}
                           </div>
                         </td>
                         {selectedClass === "ALL" && (
-                          <td className="px-2.5 py-2 text-center border-r border-border/60 whitespace-nowrap">
-                            <Badge variant="outline" className="text-[10px] font-semibold">
+                          <td className="px-1.5 py-1.5 text-center border-r border-border/60 whitespace-nowrap">
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-semibold">
                               {row.students?.classes?.name || "-"}
                             </Badge>
                           </td>
                         )}
-                        <td className="px-3 py-2 text-right font-semibold text-foreground border-r border-border/60 whitespace-nowrap">
+                        <td className="px-2 py-1.5 text-right font-semibold text-foreground border-r border-border/60 whitespace-nowrap">
                           {formatINR(netAmount)}
                         </td>
 
@@ -616,45 +621,43 @@ export function FeeTermLedger({
                           const paidAmt = Number(inst?.paid_amount || 0);
                           const paidDate = formatShortDateDot(inst?.paid_date);
                           return (
-                            <React.Fragment key={slot.key}>
-                              <td
-                                onClick={() => openTermEditor(row, slot.number)}
-                                title={
-                                  canManage
-                                    ? `Click to record or edit ${slot.key} for ${formatStudentFullName(
-                                        row.students
-                                      )}`
-                                    : undefined
-                                }
-                                className={`px-2 py-2 text-right border-r border-border/40 whitespace-nowrap transition-colors ${
-                                  canManage
-                                    ? "cursor-pointer hover:bg-primary/10"
-                                    : ""
-                                } ${
-                                  paidAmt > 0
-                                    ? "font-medium text-emerald-700 dark:text-emerald-400"
-                                    : "text-muted-foreground/50"
-                                }`}
-                              >
-                                {paidAmt > 0 ? formatINR(paidAmt) : canManage ? "+" : "—"}
-                              </td>
-                              <td
-                                onClick={() => openTermEditor(row, slot.number)}
-                                className={`px-2 py-2 text-center text-[11px] text-muted-foreground border-r border-border/60 whitespace-nowrap ${
-                                  canManage ? "cursor-pointer hover:bg-primary/10" : ""
-                                }`}
-                              >
-                                {paidDate || "—"}
-                              </td>
-                            </React.Fragment>
+                            <td
+                              key={slot.key}
+                              onClick={() => openTermEditor(row, slot.number)}
+                              title={
+                                canManage
+                                  ? `Click to record or edit ${slot.key} for ${formatStudentFullName(
+                                      row.students
+                                    )}`
+                                  : undefined
+                              }
+                              className={`px-2 py-1.5 text-right border-r border-border/60 whitespace-nowrap transition-colors ${
+                                canManage ? "cursor-pointer hover:bg-primary/10" : ""
+                              }`}
+                            >
+                              {paidAmt > 0 ? (
+                                <div className="leading-tight">
+                                  <div className="font-semibold text-emerald-700 dark:text-emerald-400">
+                                    {formatINR(paidAmt)}
+                                  </div>
+                                  <div className="text-[9.5px] text-muted-foreground">
+                                    {paidDate || "—"}
+                                  </div>
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground/40 text-xs">
+                                  {canManage ? "+" : "—"}
+                                </span>
+                              )}
+                            </td>
                           );
                         })}
 
-                        <td className="px-3 py-2 text-right font-bold text-foreground border-r border-border/60 whitespace-nowrap bg-muted/20">
+                        <td className="px-2 py-1.5 text-right font-bold text-foreground border-r border-border/60 whitespace-nowrap bg-muted/20">
                           {formatINR(totalPaid)}
                         </td>
                         <td
-                          className={`px-3 py-2 text-right font-bold border-r border-border/60 whitespace-nowrap ${
+                          className={`px-2 py-1.5 text-right font-bold border-r border-border/60 whitespace-nowrap ${
                             isAdvance
                               ? "text-sky-600 dark:text-sky-400 bg-sky-500/[0.06]"
                               : isSettled
@@ -668,39 +671,61 @@ export function FeeTermLedger({
                             formatINR(rawBalance)
                           )}
                         </td>
-                        <td className="px-3 py-2 whitespace-nowrap">
+                        <td className="px-2 py-1.5 border-r border-border/60 whitespace-nowrap">
                           {isClosed ? (
-                            <div className="flex flex-col gap-0.5">
-                              <Badge className="w-fit text-[10px] px-1.5 py-0 h-4 bg-emerald-600 hover:bg-emerald-600 text-white">
+                            <div className="flex flex-col gap-0.5 leading-tight">
+                              <Badge className="w-fit text-[9.5px] px-1.5 py-0 h-4 bg-emerald-600 hover:bg-emerald-600 text-white">
                                 A/C Closed
                               </Badge>
                               {row.account_closed_date && (
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[9.5px] text-muted-foreground">
                                   {formatShortDateDot(row.account_closed_date)}
                                 </span>
                               )}
                             </div>
                           ) : isAdvance ? (
-                            <Badge className="w-fit text-[10px] px-1.5 py-0 h-4 bg-sky-600 hover:bg-sky-600 text-white">
-                              Advance Credit
+                            <Badge className="w-fit text-[9.5px] px-1.5 py-0 h-4 bg-sky-600 hover:bg-sky-600 text-white">
+                              Advance
                             </Badge>
                           ) : row.ledger_notes && !isScholar ? (
-                            <span className="text-[11px] text-muted-foreground">
+                            <span className="text-[10.5px] text-muted-foreground">
                               {row.ledger_notes}
                             </span>
                           ) : rawBalance > 0 && totalPaid === 0 ? (
-                            <span className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                            <span className="text-[10.5px] text-rose-600 dark:text-rose-400 font-medium">
                               Unpaid
                             </span>
                           ) : rawBalance > 0 ? (
-                            <span className="text-[11px] text-amber-600 dark:text-amber-400 font-medium">
-                              Balance Due
+                            <span className="text-[10.5px] text-amber-600 dark:text-amber-400 font-medium">
+                              Due
                             </span>
                           ) : (
-                            <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
+                            <span className="text-[10.5px] text-emerald-600 dark:text-emerald-400 font-medium">
                               Settled
                             </span>
                           )}
+                        </td>
+                        <td className="px-1.5 py-1.5 text-center whitespace-nowrap">
+                          <div className="inline-flex items-center gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-primary hover:text-primary"
+                              title="Print Fee Invoice / Receipt"
+                              onClick={() => printLedgerInvoicePDF(row, school, "2026-27")}
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                              title="Download Fee Invoice PDF"
+                              onClick={() => downloadLedgerInvoicePDF(row, school, "2026-27")}
+                            >
+                              <Download className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -709,46 +734,98 @@ export function FeeTermLedger({
                 {/* Totals Footer Row */}
                 <tfoot>
                   <tr className="bg-muted/80 border-t-2 border-border font-bold text-foreground">
-                    <td className="sticky left-0 z-10 bg-muted/95 px-2.5 py-2.5 border-r border-border" />
-                    <td className="sticky left-12 z-10 bg-muted/95 px-3 py-2.5 border-r border-border uppercase tracking-wide text-[11px]">
-                      Total ({filteredRows.length} Students)
+                    <td className="px-2 py-2.5 border-r border-border" />
+                    <td className="px-2.5 py-2.5 border-r border-border uppercase tracking-wide text-[10.5px]">
+                      Total ({filteredRows.length})
                     </td>
                     {selectedClass === "ALL" && (
-                      <td className="px-2.5 py-2.5 border-r border-border" />
+                      <td className="px-1.5 py-2.5 border-r border-border" />
                     )}
-                    <td className="px-3 py-2.5 text-right border-r border-border whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap">
                       {formatINR(totals.totalDue)}
                     </td>
-                    <td className="px-2 py-2.5 text-right border-r border-border/40 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {formatINR(totals.totalInitial)}
                     </td>
-                    <td className="px-2 py-2.5 border-r border-border" />
-                    <td className="px-2 py-2.5 text-right border-r border-border/40 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {formatINR(totals.totalT1)}
                     </td>
-                    <td className="px-2 py-2.5 border-r border-border" />
-                    <td className="px-2 py-2.5 text-right border-r border-border/40 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {formatINR(totals.totalT2)}
                     </td>
-                    <td className="px-2 py-2.5 border-r border-border" />
-                    <td className="px-2 py-2.5 text-right border-r border-border/40 text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border text-emerald-700 dark:text-emerald-400 whitespace-nowrap">
                       {formatINR(totals.totalT3)}
                     </td>
-                    <td className="px-2 py-2.5 border-r border-border" />
-                    <td className="px-3 py-2.5 text-right border-r border-border whitespace-nowrap">
+                    <td className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap">
                       {formatINR(totals.totalPaid)}
                     </td>
-                    <td className="px-3 py-2.5 text-right border-r border-border whitespace-nowrap text-amber-700 dark:text-amber-400">
+                    <td className="px-2 py-2.5 text-right border-r border-border whitespace-nowrap text-amber-700 dark:text-amber-400">
                       {totals.totalBalance < 0
                         ? `Adv ${formatINR(Math.abs(totals.totalBalance))}`
                         : formatINR(totals.totalBalance)}
                     </td>
-                    <td className="px-3 py-2.5 text-[11px] text-muted-foreground">
+                    <td className="px-2 py-2.5 text-[10.5px] text-muted-foreground border-r border-border whitespace-nowrap">
                       {totals.closedCount} Closed
                     </td>
+                    <td className="px-1.5 py-2.5" />
                   </tr>
                 </tfoot>
               </table>
+            </div>
+          )}
+
+          {/* Pagination Footer */}
+          {filteredRows.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2">
+                <span>
+                  Showing{" "}
+                  <strong className="text-foreground">
+                    {startIdx + 1}–{Math.min(startIdx + paginatedRows.length, filteredRows.length)}
+                  </strong>{" "}
+                  of <strong className="text-foreground">{filteredRows.length}</strong> students
+                </span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(v) => setPageSize(parseInt(v, 10))}
+                >
+                  <SelectTrigger className="h-7 w-[92px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10 / page</SelectItem>
+                    <SelectItem value="20">20 / page</SelectItem>
+                    <SelectItem value="50">50 / page</SelectItem>
+                    <SelectItem value="0">Show All</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2"
+                  disabled={safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Prev
+                </Button>
+                <span className="px-2 font-medium text-foreground">
+                  Page {safePage} of {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2"
+                  disabled={safePage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
@@ -878,16 +955,40 @@ export function FeeTermLedger({
             </div>
           )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditState(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() => saveTermMutation.mutate()}
-              disabled={saveTermMutation.isPending}
-            >
-              {saveTermMutation.isPending ? "Saving..." : "Save Entry"}
-            </Button>
+          <DialogFooter className="flex-wrap gap-2 sm:justify-between">
+            {editState && (
+              <div className="inline-flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => printLedgerInvoicePDF(editState.assignment, school, "2026-27")}
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  Print Invoice
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => downloadLedgerInvoicePDF(editState.assignment, school, "2026-27")}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  PDF
+                </Button>
+              </div>
+            )}
+            <div className="inline-flex items-center gap-2">
+              <Button variant="outline" onClick={() => setEditState(null)}>
+                Cancel
+              </Button>
+              <Button
+                onClick={() => saveTermMutation.mutate()}
+                disabled={saveTermMutation.isPending}
+              >
+                {saveTermMutation.isPending ? "Saving..." : "Save Entry"}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

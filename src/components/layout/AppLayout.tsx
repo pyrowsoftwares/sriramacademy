@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { AppSidebar } from "./AppSidebar";
 import { AppNavbar } from "./AppNavbar";
+import { PyrowBadge } from "@/components/common/PyrowBadge";
 
 export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -35,7 +36,7 @@ export function AppLayout() {
 
         <footer className="px-4 py-2 border-t border-border text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2 no-print">
           <span>© {new Date().getFullYear()} SRIRAM ACADEMY — Molding Young Minds (CBSE)</span>
-          <span>School Management Portal</span>
+          <PyrowBadge prefix="Powered by" suffix="" size={15} />
         </footer>
       </div>
     </div>

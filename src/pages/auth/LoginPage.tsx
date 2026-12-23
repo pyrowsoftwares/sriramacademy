@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/lib/supabase";
 import { isValidEmail } from "@/lib/validation";
 import { AcademyLogo } from "@/components/common/AcademyLogo";
+import { PyrowBadge } from "@/components/common/PyrowBadge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -148,9 +149,9 @@ export function LoginPage() {
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground">
-          A <span className="font-semibold text-foreground/80">Pyrow</span> Product
-        </p>
+        <div className="flex justify-center">
+          <PyrowBadge size={16} className="text-xs" />
+        </div>
       </div>
     </div>
   );

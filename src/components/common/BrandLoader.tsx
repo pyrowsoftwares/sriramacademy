@@ -1,4 +1,5 @@
 import React from "react";
+import { PyrowBadge } from "@/components/common/PyrowBadge";
 
 export function BrandLoader({
   message = "Preparing your workspace",
@@ -83,9 +84,9 @@ export function BrandLoader({
       </div>
 
       {/* Subtle product attribution */}
-      <p className="absolute bottom-6 text-[11px] tracking-wide text-muted-foreground/75">
-        A <span className="font-semibold text-foreground/80">Pyrow</span> Product
-      </p>
+      <div className="absolute bottom-6">
+        <PyrowBadge size={15} className="text-[11px]" />
+      </div>
     </div>
   );
 }

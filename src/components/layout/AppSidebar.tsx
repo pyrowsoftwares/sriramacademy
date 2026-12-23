@@ -26,6 +26,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { ROLE_LABELS, type AppRoleName } from "@/types/database";
 import { AcademyLogo } from "@/components/common/AcademyLogo";
+import { PyrowBadge } from "@/components/common/PyrowBadge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
 interface NavItem {
@@ -331,9 +332,9 @@ export function AppSidebar({
           )}
         </div>
         {!collapsed && (
-          <p className="mt-2.5 text-center text-[10px] tracking-wide text-muted-foreground/80">
-            A <span className="font-semibold text-foreground/75">Pyrow</span> Product
-          </p>
+          <div className="mt-2.5 flex justify-center">
+            <PyrowBadge size={14} className="text-[10px]" />
+          </div>
         )}
       </div>
     </aside>

@@ -236,7 +236,7 @@ export function StudentsPage() {
         null;
       const payload = {
         school_id: profile.school_id,
-        admission_number: vals.admission_number?.trim() || "",
+        admission_number: editing ? editing.admission_number : "",
         first_name: vals.first_name.trim(),
         last_name: vals.last_name?.trim() === "." ? "" : vals.last_name?.trim() || "",
         date_of_birth: vals.date_of_birth || null,
@@ -244,7 +244,7 @@ export function StudentsPage() {
         blood_group: vals.blood_group || null,
         class_id: vals.class_id || null,
         section_id: vals.section_id || null,
-        roll_number: vals.roll_number?.trim() || null,
+        roll_number: editing ? editing.roll_number || null : null,
         academic_year_id: defaultYearId,
         admission_date: vals.admission_date,
         father_name: vals.father_name || null,
@@ -691,7 +691,28 @@ export function StudentsPage() {
               <button
                 key={label}
                 type="button"
-                onClick={() => setStep(idx)}
+                onClick={async () => {
+                  if (idx <= step) {
+                    setStep(idx);
+                    return;
+                  }
+                  const fieldsByStep: Record<number, Array<keyof StudentForm>> = {
+                    0: ["first_name", "admission_date", "date_of_birth"],
+                    1: ["guardian_contact", "emergency_contact"],
+                  };
+                  const fields = fieldsByStep[step];
+                  if (fields) {
+                    const ok = await form.trigger(fields);
+                    if (!ok) {
+                      const firstErr = fields
+                        .map((f) => form.formState.errors[f]?.message)
+                        .find(Boolean);
+                      toast.error(firstErr ? String(firstErr) : "Please complete all required fields before proceeding.");
+                      return;
+                    }
+                  }
+                  setStep(idx);
+                }}
                 className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
                   idx === step
                     ? "bg-primary text-primary-foreground"
@@ -711,11 +732,38 @@ export function StudentsPage() {
           <form onSubmit={form.handleSubmit((v) => saveMutation.mutate(v), (errs) => { const first = Object.values(errs)[0]?.message; toast.error(first ? String(first) : "Please check all required student fields."); })} className="space-y-4">
             {step === 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1"><Label>Admission Number</Label><Input {...form.register("admission_number")} placeholder="Auto-generated (e.g. SRA132)" /></div>
-                <div className="space-y-1"><Label>Admission Date *</Label><Input type="date" {...form.register("admission_date")} /></div>
-                <div className="space-y-1"><Label>First Name *</Label><Input {...form.register("first_name")} placeholder="Arun" /></div>
+                <div className="space-y-1">
+                  <Label>Admission Number</Label>
+                  <Input
+                    value={editing ? editing.admission_number : ""}
+                    placeholder="Auto-generated on save (e.g. SRA132)"
+                    readOnly
+                    disabled
+                    className="bg-muted/70 font-mono text-muted-foreground cursor-not-allowed"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label>Admission Date *</Label>
+                  <Input type="date" {...form.register("admission_date")} />
+                  {form.formState.errors.admission_date && (
+                    <p className="text-xs text-destructive">{form.formState.errors.admission_date.message}</p>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label>First Name *</Label>
+                  <Input {...form.register("first_name")} placeholder="Arun" />
+                  {form.formState.errors.first_name && (
+                    <p className="text-xs text-destructive">{form.formState.errors.first_name.message}</p>
+                  )}
+                </div>
                 <div className="space-y-1"><Label>Last Name</Label><Input {...form.register("last_name")} placeholder="Kumar (optional)" /></div>
-                <div className="space-y-1"><Label>Date of Birth</Label><Input type="date" {...form.register("date_of_birth")} /></div>
+                <div className="space-y-1">
+                  <Label>Date of Birth</Label>
+                  <Input type="date" {...form.register("date_of_birth")} />
+                  {form.formState.errors.date_of_birth && (
+                    <p className="text-xs text-destructive">{form.formState.errors.date_of_birth.message}</p>
+                  )}
+                </div>
                 <div className="space-y-1">
                   <Label>Gender</Label>
                   <Select value={vals.gender || "Male"} onValueChange={(v) => form.setValue("gender", v as "Male" | "Female" | "Other")}>
@@ -792,7 +840,16 @@ export function StudentsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1"><Label>Roll Number</Label><Input {...form.register("roll_number")} placeholder="Auto-generated (e.g. SRA132)" /></div>
+                <div className="space-y-1">
+                  <Label>Roll Number</Label>
+                  <Input
+                    value={editing ? editing.roll_number || editing.admission_number : ""}
+                    placeholder="Auto-generated on save (e.g. SRA132)"
+                    readOnly
+                    disabled
+                    className="bg-muted/70 font-mono text-muted-foreground cursor-not-allowed"
+                  />
+                </div>
                 <div className="space-y-1">
                   <Label>Status</Label>
                   <Select value={vals.status} onValueChange={(v) => form.setValue("status", v as StudentForm["status"])}>
@@ -868,8 +925,8 @@ export function StudentsPage() {
             {step === 4 && (
               <Card>
                 <CardContent className="p-4 grid grid-cols-2 gap-3 text-sm">
-                  <div><p className="text-xs text-muted-foreground">Admission #</p><p className="font-mono font-semibold">{vals.admission_number || "-"}</p></div>
-                  <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-semibold">{vals.first_name} {vals.last_name}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Admission #</p><p className="font-mono font-semibold">{editing ? editing.admission_number : "Auto-generated on save"}</p></div>
+                  <div><p className="text-xs text-muted-foreground">Full Name</p><p className="font-semibold">{[vals.first_name, vals.last_name].filter(Boolean).join(" ") || "-"}</p></div>
                   <div><p className="text-xs text-muted-foreground">Parent Contact</p><p>{vals.guardian_contact || "-"}</p></div>
                   <div><p className="text-xs text-muted-foreground">Transport</p><p>{vals.transport_required ? "Required" : "Not Required"}</p></div>
                 </CardContent>
@@ -884,7 +941,27 @@ export function StudentsPage() {
                 </Button>
               )}
               {step < STEPS.length - 1 ? (
-                <Button type="button" onClick={() => setStep((s) => s + 1)}>
+                <Button
+                  type="button"
+                  onClick={async () => {
+                    const fieldsByStep: Record<number, Array<keyof StudentForm>> = {
+                      0: ["first_name", "admission_date", "date_of_birth"],
+                      1: ["guardian_contact", "emergency_contact"],
+                    };
+                    const fields = fieldsByStep[step];
+                    if (fields) {
+                      const ok = await form.trigger(fields);
+                      if (!ok) {
+                        const firstErr = fields
+                          .map((f) => form.formState.errors[f]?.message)
+                          .find(Boolean);
+                        toast.error(firstErr ? String(firstErr) : "Please complete all required fields before proceeding.");
+                        return;
+                      }
+                    }
+                    setStep((s) => s + 1);
+                  }}
+                >
                   Next
                 </Button>
               ) : (

@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import XLSX from "xlsx-js-style";
 import type { StudentFeeAssignment, TransportAssignment, VanFeeRecord } from "@/types/database";
 import {
   VAN_ACADEMIC_MONTHS,
@@ -7,6 +7,73 @@ import {
   formatStudentFullName,
   getInstallmentByNumber,
 } from "@/lib/feeLedgerUtils";
+
+function styleLedgerSheet(
+  ws: XLSX.WorkSheet,
+  rowCount: number,
+  colCount: number,
+  headerHex: string,
+  totalHex: string,
+  numericCols: number[] = []
+) {
+  const thinBorder = {
+    top: { style: "thin", color: { rgb: "CBD5E1" } },
+    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+    left: { style: "thin", color: { rgb: "CBD5E1" } },
+    right: { style: "thin", color: { rgb: "CBD5E1" } },
+  };
+  const headerBorder = {
+    top: { style: "medium", color: { rgb: headerHex } },
+    bottom: { style: "medium", color: { rgb: headerHex } },
+    left: { style: "thin", color: { rgb: "FFFFFF" } },
+    right: { style: "thin", color: { rgb: "FFFFFF" } },
+  };
+
+  for (let R = 0; R < rowCount; R++) {
+    const isHeader = R === 0;
+    const isTotal = rowCount > 2 && R === rowCount - 1;
+    for (let C = 0; C < colCount; C++) {
+      const addr = XLSX.utils.encode_cell({ r: R, c: C });
+      if (!ws[addr]) ws[addr] = { t: "s", v: "" };
+      const cell = ws[addr];
+      const isNum = numericCols.includes(C);
+
+      if (isHeader) {
+        cell.s = {
+          fill: { fgColor: { rgb: headerHex } },
+          font: { bold: true, color: { rgb: "FFFFFF" }, sz: 10 },
+          alignment: { horizontal: "center", vertical: "center", wrapText: true },
+          border: headerBorder,
+        };
+      } else if (isTotal) {
+        cell.s = {
+          fill: { fgColor: { rgb: totalHex } },
+          font: { bold: true, color: { rgb: "0F172A" }, sz: 10 },
+          alignment: { horizontal: isNum ? "right" : C === 1 ? "left" : "center", vertical: "center" },
+          border: {
+            top: { style: "medium", color: { rgb: headerHex } },
+            bottom: { style: "double", color: { rgb: headerHex } },
+            left: { style: "thin", color: { rgb: "CBD5E1" } },
+            right: { style: "thin", color: { rgb: "CBD5E1" } },
+          },
+        };
+      } else {
+        cell.s = {
+          font: { color: { rgb: "1E293B" }, sz: 10 },
+          fill: R % 2 === 0 ? { fgColor: { rgb: "F8FAFC" } } : undefined,
+          alignment: { horizontal: isNum ? "right" : C === 0 ? "center" : "left", vertical: "center" },
+          border: thinBorder,
+        };
+      }
+    }
+  }
+
+  const rows: Array<{ hpt: number }> = [];
+  for (let R = 0; R < rowCount; R++) {
+    rows.push({ hpt: R === 0 ? 26 : R === rowCount - 1 ? 22 : 19 });
+  }
+  ws["!rows"] = rows;
+}
 
 export function exportSchoolFeesWorkbook(
   assignments: StudentFeeAssignment[],
@@ -114,6 +181,7 @@ export function exportSchoolFeesWorkbook(
     }
 
     const ws = XLSX.utils.aoa_to_sheet(aoa);
+    styleLedgerSheet(ws, aoa.length, 15, "4F46E5", "EEF2FF", [2, 3, 5, 7, 9, 11, 12, 14]);
     ws["!cols"] = [
       { wch: 6 },
       { wch: 26 },
@@ -205,6 +273,7 @@ export function appendVanFeeSheet(
   }
 
   const ws = XLSX.utils.aoa_to_sheet(aoa);
+  styleLedgerSheet(ws, aoa.length, 15, "15803D", "ECFDF5", [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
   ws["!cols"] = [
     { wch: 6 },
     { wch: 28 },

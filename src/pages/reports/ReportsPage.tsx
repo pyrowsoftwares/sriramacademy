@@ -1,11 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { supabase } from "@/lib/supabase";
 import { exportToExcel, formatINR, formatDateIST } from "@/lib/utils";
-import { PageHeader, LoadingState } from "@/components/common/PagePrimitives";
+import { PageHeader, LoadingState, PaginationBar } from "@/components/common/PagePrimitives";
 import { AcademyLogo } from "@/components/common/AcademyLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +33,8 @@ export function ReportsPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [classId, setClassId] = useState("all");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const { data: classes } = useQuery({
     queryKey: ["classes"],
@@ -151,6 +153,16 @@ export function ReportsPage() {
 
   const headers = rows && rows.length > 0 ? Object.keys(rows[0]) : [];
 
+  useEffect(() => {
+    setPage(1);
+  }, [reportType, startDate, endDate, classId]);
+
+  const paginatedRows = useMemo(() => {
+    const list = rows ?? [];
+    const start = (page - 1) * pageSize;
+    return list.slice(start, start + pageSize);
+  }, [rows, page]);
+
   const handleExportPDF = () => {
     if (!rows || rows.length === 0) return;
     const doc = new jsPDF();
@@ -175,7 +187,7 @@ export function ReportsPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-2.5">
       <PageHeader
         title="Reports & Analytics"
         description="Generate, filter, print, and export school, attendance, transport, and financial reports."
@@ -189,7 +201,7 @@ export function ReportsPage() {
       />
 
       <Card className="no-print">
-        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <CardContent className="p-2.5 grid grid-cols-1 sm:grid-cols-4 gap-2.5">
           <div className="space-y-1">
             <Label>Report Type</Label>
             <Select value={reportType} onValueChange={setReportType}>
@@ -213,9 +225,9 @@ export function ReportsPage() {
       </Card>
 
       <Card>
-        <div className="p-4 border-b border-border flex items-center justify-between gap-3">
-          <AcademyLogo size={40} subtitle={REPORT_TYPES.find((r) => r.id === reportType)?.label} />
-          <span className="text-xs text-muted-foreground">Official Report</span>
+        <div className="px-3.5 py-2 border-b border-border flex items-center justify-between gap-3">
+          <AcademyLogo size={32} subtitle={REPORT_TYPES.find((r) => r.id === reportType)?.label} />
+          <span className="text-xs text-muted-foreground">{(rows ?? []).length} record(s)</span>
         </div>
         <CardContent className="p-0">
           {isLoading ? (
@@ -228,7 +240,7 @@ export function ReportsPage() {
                 <TableRow>{headers.map((h) => <TableHead key={h}>{h}</TableHead>)}</TableRow>
               </TableHeader>
               <TableBody>
-                {rows.map((r, i) => (
+                {paginatedRows.map((r, i) => (
                   <TableRow key={i}>
                     {headers.map((h) => <TableCell key={h}>{String(r[h] ?? "-")}</TableCell>)}
                   </TableRow>
@@ -236,6 +248,12 @@ export function ReportsPage() {
               </TableBody>
             </Table>
           )}
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            total={(rows ?? []).length}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
     </div>

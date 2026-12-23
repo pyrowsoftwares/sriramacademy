@@ -10,7 +10,6 @@ import { formatINR, formatDateIST, formatDateTimeIST, todayIST, downloadCSV } fr
 import { downloadInvoicePDF, printInvoicePDF, downloadReceiptPDF } from "@/services/pdf";
 import { AcademyLogo } from "@/components/common/AcademyLogo";
 import { PageHeader, LoadingSkeleton, EmptyState, StatCard, StatusBadge } from "@/components/common/PagePrimitives";
-import { FinanceNav } from "@/components/common/FinanceNav";
 import { StudentCombobox } from "@/components/common/StudentCombobox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -246,7 +245,6 @@ export function BillingPage() {
 
   return (
     <div className="space-y-6">
-      <FinanceNav />
       <PageHeader
         title="Billing & Invoices"
         description="Generate School Fee, Van Fee, or Combined Invoices with PDF download and print."

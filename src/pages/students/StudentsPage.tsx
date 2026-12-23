@@ -81,7 +81,7 @@ export function StudentsPage() {
   const [classFilter, setClassFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("active");
   const [page, setPage] = useState(1);
-  const pageSize = 12;
+  const pageSize = 10;
 
   const [formOpen, setFormOpen] = useState(false);
   const [step, setStep] = useState(0);

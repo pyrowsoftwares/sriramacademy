@@ -29,11 +29,11 @@ export function AppLayout() {
           onOpenMobile={() => setMobileOpen(true)}
         />
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-3 lg:px-4 lg:py-3 w-full">
           <Outlet />
         </main>
 
-        <footer className="px-6 py-3 border-t border-border text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-2 no-print">
+        <footer className="px-4 py-2 border-t border-border text-[11px] text-muted-foreground flex flex-wrap items-center justify-between gap-2 no-print">
           <span>© {new Date().getFullYear()} SRIRAM ACADEMY — Molding Young Minds (CBSE)</span>
           <span>School Management Portal</span>
         </footer>

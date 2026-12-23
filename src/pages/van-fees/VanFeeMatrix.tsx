@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -18,7 +18,7 @@ import { formatINR } from "@/lib/utils";
 import { VAN_ACADEMIC_MONTHS, formatStudentFullName } from "@/lib/feeLedgerUtils";
 import { exportVanFeesWorkbook } from "@/services/feeExcelExport";
 import { downloadVanFeeStatementPDF, printVanFeeStatementPDF } from "@/services/pdf";
-import { LoadingSkeleton, StatCard, EmptyState } from "@/components/common/PagePrimitives";
+import { LoadingSkeleton, StatCard, EmptyState, PaginationBar } from "@/components/common/PagePrimitives";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -53,6 +53,8 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
 
   const [startYear, setStartYear] = useState(2026);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
   const [editCell, setEditCell] = useState<EditVanCellState | null>(null);
   const [editPaidAmount, setEditPaidAmount] = useState("");
 
@@ -101,6 +103,16 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
       return name.includes(q) || cls.includes(q) || adm.includes(q);
     });
   }, [transportAssignments, search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, startYear]);
+
+  const paginatedRows = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredRows.slice(start, start + pageSize);
+  }, [filteredRows, page]);
+  const startIdx = (page - 1) * pageSize;
 
   const summary = useMemo(() => {
     let monthlyExpected = 0;
@@ -208,8 +220,8 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
   };
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+    <div className="space-y-2.5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <StatCard
           title="Van Students / Groups"
           value={filteredRows.length}
@@ -235,7 +247,7 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
       </div>
 
       <Card>
-        <CardContent className="p-3.5 flex flex-wrap gap-3 items-center justify-between">
+        <CardContent className="p-2.5 flex flex-wrap gap-2.5 items-center justify-between">
           <div className="flex flex-wrap gap-3 items-center flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-2.5" />
@@ -317,7 +329,7 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/70">
-                  {filteredRows.map((ta, idx) => {
+                  {paginatedRows.map((ta, idx) => {
                     const displayName = ta.sibling_group_label || formatStudentFullName(ta.students);
                     const displayClass = ta.sibling_classes_label || ta.students?.classes?.name || "-";
                     const isSibling = displayName.includes("/") || displayClass.includes("/");
@@ -325,8 +337,8 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
 
                     return (
                       <tr key={ta.id} className="hover:bg-muted/35 transition-colors">
-                        <td className="sticky left-0 z-10 bg-card px-2.5 py-2 text-center font-medium text-muted-foreground border-r border-border/60">
-                          {idx + 1}
+                        <td className="sticky left-0 z-10 bg-card px-2.5 py-1.5 text-center font-medium text-muted-foreground border-r border-border/60">
+                          {startIdx + idx + 1}
                         </td>
                         <td className="sticky left-12 z-10 bg-card px-3 py-2 border-r border-border/60">
                           <div className="font-semibold text-foreground whitespace-nowrap">
@@ -444,6 +456,12 @@ export function VanFeeMatrix({ canManage }: { canManage: boolean }) {
               </table>
             </div>
           )}
+          <PaginationBar
+            page={page}
+            pageSize={pageSize}
+            total={filteredRows.length}
+            onPageChange={setPage}
+          />
         </CardContent>
       </Card>
 

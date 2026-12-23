@@ -358,7 +358,7 @@ export function FeeTermLedger({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* Class Sheet Tabs */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-border bg-card p-1">
@@ -426,7 +426,7 @@ export function FeeTermLedger({
       </div>
 
       {/* Live KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
         <StatCard
           title={selectedClass === "ALL" ? "Total Students" : `${selectedClass} Students`}
           value={filteredRows.length}
@@ -463,7 +463,7 @@ export function FeeTermLedger({
 
       {/* Filter Toolbar */}
       <Card>
-        <CardContent className="p-3.5 flex flex-wrap gap-3 items-center justify-between">
+        <CardContent className="p-2.5 flex flex-wrap gap-2.5 items-center justify-between">
           <div className="flex flex-wrap gap-3 items-center flex-1">
             <div className="relative flex-1 min-w-[220px] max-w-md">
               <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-2.5" />
@@ -776,7 +776,7 @@ export function FeeTermLedger({
 
           {/* Pagination Footer */}
           {filteredRows.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
               <div className="flex items-center gap-2">
                 <span>
                   Showing{" "}

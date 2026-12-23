@@ -9,6 +9,8 @@ import type { VanFeeRecord } from "@/types/database";
 import { formatINR, formatDateIST } from "@/lib/utils";
 import { PageHeader, LoadingSkeleton, StatCard, EmptyState, StatusBadge } from "@/components/common/PagePrimitives";
 import { FinanceNav } from "@/components/common/FinanceNav";
+import { VanFeeMatrix } from "@/pages/van-fees/VanFeeMatrix";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -159,6 +161,17 @@ export function VanFeesPage() {
         }
       />
 
+      <Tabs defaultValue="matrix" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="matrix">Yearly Matrix (JUN–MAR)</TabsTrigger>
+          <TabsTrigger value="monthly">Monthly List & Filters</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="matrix">
+          <VanFeeMatrix canManage={canManage} />
+        </TabsContent>
+
+        <TabsContent value="monthly" className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard title="Students Using Transport" value={activeTransportCount ?? 0} icon={<Users className="h-5 w-5" />} />
         <StatCard title={`${periodTitle} Collection`} value={formatINR(collected)} icon={<IndianRupee className="h-5 w-5" />} trendColor="text-emerald-600 dark:text-emerald-400 bg-emerald-500/10" />
@@ -293,6 +306,8 @@ export function VanFeesPage() {
           )}
         </CardContent>
       </Card>
+        </TabsContent>
+      </Tabs>
 
       <Dialog open={genOpen} onOpenChange={setGenOpen}>
         <DialogContent>

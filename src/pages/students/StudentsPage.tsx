@@ -44,9 +44,9 @@ import {
 import { StudentProfileModal } from "./StudentProfileModal";
 
 const studentSchema = z.object({
-  admission_number: z.string().trim().min(1, "Admission number is required"),
+  admission_number: z.string().trim().optional(),
   first_name: z.string().trim().min(1, "First name is required"),
-  last_name: z.string().trim().min(1, "Last name is required"),
+  last_name: z.string().trim().optional(),
   date_of_birth: z.string().optional().refine((v) => !v || isNotFutureDate(v), "Date of birth cannot be in the future"),
   gender: z.enum(["Male", "Female", "Other"]).optional(),
   blood_group: z.string().trim().optional(),
@@ -236,15 +236,15 @@ export function StudentsPage() {
         null;
       const payload = {
         school_id: profile.school_id,
-        admission_number: vals.admission_number.trim(),
+        admission_number: vals.admission_number?.trim() || "",
         first_name: vals.first_name.trim(),
-        last_name: vals.last_name.trim(),
+        last_name: vals.last_name?.trim() === "." ? "" : vals.last_name?.trim() || "",
         date_of_birth: vals.date_of_birth || null,
         gender: vals.gender || null,
         blood_group: vals.blood_group || null,
         class_id: vals.class_id || null,
         section_id: vals.section_id || null,
-        roll_number: vals.roll_number || null,
+        roll_number: vals.roll_number?.trim() || null,
         academic_year_id: defaultYearId,
         admission_date: vals.admission_date,
         father_name: vals.father_name || null,
@@ -502,7 +502,7 @@ export function StudentsPage() {
         school_id: profile.school_id!,
         admission_number: String(r.admission_number || r["Admission Number"] || "").trim(),
         first_name: String(r.first_name || r["First Name"] || "").trim(),
-        last_name: String(r.last_name || r["Last Name"] || "").trim(),
+        last_name: String(r.last_name || r["Last Name"] || "").trim() === "." ? "" : String(r.last_name || r["Last Name"] || "").trim(),
         gender: (r.gender || r["Gender"] || "Male") as "Male" | "Female" | "Other",
         father_name: r.father_name ? String(r.father_name) : null,
         guardian_contact: r.guardian_contact ? String(r.guardian_contact) : null,
@@ -510,7 +510,7 @@ export function StudentsPage() {
         admission_date: todayIST(),
         status: "active",
         created_by: user?.id,
-      })).filter((r) => r.admission_number && r.first_name);
+      })).filter((r) => r.first_name);
 
       const { error } = await supabase.from("students").insert(payload);
       if (error) throw error;
@@ -637,9 +637,9 @@ export function StudentsPage() {
                       <TableCell>
                         <div className="flex items-center gap-3">
                           <Avatar className="h-8 w-8">
-                            <AvatarFallback>{`${s.first_name[0] || ""}${s.last_name[0] || ""}`.toUpperCase()}</AvatarFallback>
+                            <AvatarFallback>{`${s.first_name[0] || ""}${(s.last_name && s.last_name !== "." ? s.last_name[0] : s.first_name[1]) || ""}`.toUpperCase()}</AvatarFallback>
                           </Avatar>
-                          <span className="font-medium text-foreground">{s.first_name} {s.last_name}</span>
+                          <span className="font-medium text-foreground">{[s.first_name, s.last_name && s.last_name !== "." ? s.last_name : ""].filter(Boolean).join(" ")}</span>
                         </div>
                       </TableCell>
                       <TableCell className="font-mono text-xs">{s.admission_number}</TableCell>
@@ -711,10 +711,10 @@ export function StudentsPage() {
           <form onSubmit={form.handleSubmit((v) => saveMutation.mutate(v), (errs) => { const first = Object.values(errs)[0]?.message; toast.error(first ? String(first) : "Please check all required student fields."); })} className="space-y-4">
             {step === 0 && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1"><Label>Admission Number *</Label><Input {...form.register("admission_number")} placeholder="ADM-2026-001" /></div>
+                <div className="space-y-1"><Label>Admission Number</Label><Input {...form.register("admission_number")} placeholder="Auto-generated (e.g. SRA132)" /></div>
                 <div className="space-y-1"><Label>Admission Date *</Label><Input type="date" {...form.register("admission_date")} /></div>
                 <div className="space-y-1"><Label>First Name *</Label><Input {...form.register("first_name")} placeholder="Arun" /></div>
-                <div className="space-y-1"><Label>Last Name *</Label><Input {...form.register("last_name")} placeholder="Kumar" /></div>
+                <div className="space-y-1"><Label>Last Name</Label><Input {...form.register("last_name")} placeholder="Kumar (optional)" /></div>
                 <div className="space-y-1"><Label>Date of Birth</Label><Input type="date" {...form.register("date_of_birth")} /></div>
                 <div className="space-y-1">
                   <Label>Gender</Label>
@@ -792,7 +792,7 @@ export function StudentsPage() {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="space-y-1"><Label>Roll Number</Label><Input {...form.register("roll_number")} /></div>
+                <div className="space-y-1"><Label>Roll Number</Label><Input {...form.register("roll_number")} placeholder="Auto-generated (e.g. SRA132)" /></div>
                 <div className="space-y-1">
                   <Label>Status</Label>
                   <Select value={vals.status} onValueChange={(v) => form.setValue("status", v as StudentForm["status"])}>

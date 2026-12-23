@@ -16,6 +16,7 @@ import { invalidateAllFinanceData } from "@/lib/queryInvalidation";
 import { downloadReceiptPDF } from "@/services/pdf";
 import { PageHeader, LoadingSkeleton, StatCard, StatusBadge, EmptyState } from "@/components/common/PagePrimitives";
 import { FinanceNav } from "@/components/common/FinanceNav";
+import { FeeTermLedger } from "@/pages/fees/FeeTermLedger";
 import { StudentCombobox } from "@/components/common/StudentCombobox";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -588,13 +589,21 @@ export function SchoolFeesPage() {
         <StatCard title="Overdue Amount" value={formatINR(overdueAmount)} icon={<IndianRupee className="h-5 w-5" />} trendColor="text-red-600 dark:text-red-400 bg-red-500/10" />
       </div>
 
-      <Tabs defaultValue="assignments">
+      <Tabs defaultValue="ledger">
         <TabsList>
+          <TabsTrigger value="ledger">Fee Ledger (Class-wise)</TabsTrigger>
           <TabsTrigger value="assignments">Student Fees</TabsTrigger>
           <TabsTrigger value="structures">Class Fee Structures</TabsTrigger>
           <TabsTrigger value="categories">Fee Categories</TabsTrigger>
           <TabsTrigger value="discounts">Discounts & Concessions</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="ledger" className="space-y-4">
+          <FeeTermLedger
+            canManage={canManage}
+            onAddStudentFee={() => setAssignOpen(true)}
+          />
+        </TabsContent>
 
         <TabsContent value="assignments" className="space-y-4">
           <Card>
